@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>国家转盘</title>
+<style>
+  :root { --bg:#faf9f5; --ink:#1f1f1e; --sub:#6b6a65; --line:#c9c7be; --btn:#ffffff; --hub:#444441; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1f1f1e; --ink:#efeee9; --sub:#a3a199; --line:#55544f; --btn:#2c2c2a; --hub:#d3d1c7; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px 16px; }
+  h1 { font-size:20px; font-weight:500; margin:0; }
+  .stage { position:relative; width:min(86vw,340px); aspect-ratio:1/1.04; }
+  .pointer { position:absolute; left:50%; top:0; transform:translateX(-50%); width:0; height:0;
+    border-left:11px solid transparent; border-right:11px solid transparent; border-top:20px solid var(--ink); z-index:2; }
+  #wheel { position:absolute; left:0; bottom:0; width:100%; height:auto; transition:transform 4s cubic-bezier(.15,.8,.2,1); }
+  #res { font-size:26px; font-weight:500; min-height:40px; }
+  button { font:inherit; font-size:16px; min-width:130px; height:46px; border-radius:8px; cursor:pointer;
+    background:var(--btn); color:var(--ink); border:1px solid var(--line); }
+  button:active { transform:scale(.98); }
+  button:disabled { opacity:.5; cursor:default; }
+  #hist { font-size:13px; color:var(--sub); text-align:center; max-width:340px; min-height:20px; line-height:1.6; }
+  @media (prefers-reduced-motion: reduce) { #wheel { transition-duration:.6s; } }
+</style>
+</head>
+<body>
+<h1>国家转盘</h1>
+<div class="stage">
+  <div class="pointer"></div>
+  <svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="国家转盘">
+    <g id="slices"></g>
+    <circle cx="150" cy="150" r="14" fill="var(--hub)"/>
+  </svg>
+</div>
+<div id="res" aria-live="polite">转一下试试</div>
+<button id="spin">转</button>
+<div id="hist"></div>
+<script>
+const pool="法国,德国,意大利,葡萄牙,比利时,瑞士,奥地利,爱尔兰,丹麦,瑞典,挪威,芬兰,冰岛,波兰,捷克,匈牙利,希腊,土耳其,俄罗斯,乌克兰,罗马尼亚,保加利亚,塞尔维亚,克罗地亚,波黑,阿尔巴尼亚,立陶宛,爱沙尼亚,格鲁吉亚,亚美尼亚,中国,日本,韩国,朝鲜,蒙古,越南,泰国,老挝,柬埔寨,缅甸,马来西亚,新加坡,印尼,菲律宾,印度,巴基斯坦,孟加拉国,尼泊尔,斯里兰卡,哈萨克斯坦,乌兹别克,伊朗,伊拉克,以色列,黎巴嫩,约旦,沙特,阿联酋,也门,阿富汗,埃及,突尼斯,阿尔及利亚,利比亚,埃塞俄比亚,肯尼亚,坦桑尼亚,尼日利亚,加纳,塞内加尔,马里,刚果,安哥拉,南非,马达加斯加,津巴布韦,美国,加拿大,古巴,牙买加,海地,危地马拉,巴拿马,哥伦比亚,委内瑞拉,秘鲁,玻利维亚,智利,阿根廷,巴西,乌拉圭,巴拉圭,厄瓜多尔,澳大利亚,新西兰,斐济,巴新,墨西哥,荷兰,摩洛哥,英国,西班牙".split(",");
+let left=pool.slice(),cur=0,busy=false;
+const done=[];
+const fills=["#CECBF6","#9FE1CB"],inks=["#26215C","#04342C"];
+const g=document.getElementById("slices"),wheel=document.getElementById("wheel"),res=document.getElementById("res"),spin=document.getElementById("spin"),hist=document.getElementById("hist");
+function sample(n){const a=left.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);}
+function draw(names){
+  const n=names.length,step=360/n;let h="";
+  if(n===1){h+='<circle cx="150" cy="150" r="140" fill="'+fills[0]+'" stroke="#444441" stroke-width="0.5"/>';}
+  for(let i=0;i<n;i++){
+    if(n>1){
+      const a0=(-90+i*step)*Math.PI/180,a1=(-90+(i+1)*step)*Math.PI/180;
+      const x0=(150+140*Math.cos(a0)).toFixed(2),y0=(150+140*Math.sin(a0)).toFixed(2),x1=(150+140*Math.cos(a1)).toFixed(2),y1=(150+140*Math.sin(a1)).toFixed(2);
+      h+='<path d="M150 150 L'+x0+' '+y0+' A140 140 0 '+(step>180?1:0)+' 1 '+x1+' '+y1+' Z" fill="'+fills[i%2]+'" stroke="#444441" stroke-width="0.5"/>';
+    }
+    const mid=-90+i*step+step/2;
+    h+='<text x="238" y="150" text-anchor="end" dominant-baseline="central" font-size="13" fill="'+inks[i%2]+'" transform="rotate('+mid.toFixed(2)+' 150 150)">'+names[i]+'</text>';
+  }
+  g.innerHTML=h;
+}
+let names=sample(12);draw(names);
+spin.addEventListener("click",function(){
+  if(busy)return;
+  if(left.length===0){left=pool.slice();done.length=0;hist.textContent="";}
+  busy=true;spin.disabled=true;res.textContent="转转转";
+  names=sample(Math.min(12,left.length));
+  if(names.length%2===1&&names.length>1)names.pop();
+  draw(names);
+  const n=names.length,step=360/n,i=Math.floor(Math.random()*n);
+  const jitter=(Math.random()-0.5)*step*0.6;
+  const want=((360-(i*step+step/2)+jitter)%360+360)%360;
+  cur=Math.ceil(cur/360)*360+360*5+want;
+  wheel.style.transform="rotate("+cur.toFixed(2)+"deg)";
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(function(){
+    const picked=names[i];
+    res.textContent=picked;
+    left=left.filter(function(c){return c!==picked;});
+    done.push(picked);
+    hist.textContent="抽过："+done.join("、")+"（还剩 "+left.length+" 个）";
+    spin.disabled=false;spin.textContent="再转";busy=false;
+  },reduce?700:4100);
+});
+</script>
+</body>
+</html>
